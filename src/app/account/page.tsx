@@ -74,18 +74,36 @@ export default function AccountPage() {
         window.location.reload();
       }
     } else {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: fullName } },
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          full_name: fullName.trim(),
+        }),
       });
-      if (error) {
-        setAuthMessage(error.message);
+      const regData = await res.json();
+
+      if (!res.ok) {
+        setAuthMessage(regData.error || "Unable to create account.");
         return;
       }
-      setAuthMessage(
-        "Account created. Please check your inbox to verify your email, or sign in."
-      );
+
+      const { data: signInData, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+      if (signInErr) {
+        setAuthMessage(signInErr.message);
+        return;
+      }
+
+      if (signInData.user) {
+        window.location.reload();
+      }
     }
   };
 
