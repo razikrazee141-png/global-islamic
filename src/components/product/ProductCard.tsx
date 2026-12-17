@@ -12,8 +12,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addToCart, toggleWishlist, isInWishlist, setQuickViewProduct } =
-    useStore();
+  const { toggleWishlist, isInWishlist, setQuickViewProduct } = useStore();
 
   const primaryImage =
     product.images?.[0]?.image_url || "/images/hero-interior.jpg";
@@ -23,27 +22,10 @@ export function ProductCard({ product }: ProductCardProps) {
     product.compare_at_price
   );
   const wishlisted = isInWishlist(product.id);
-  const defaultSize =
-    product.frame_sizes?.[0]?.label || product.dimensions_summary || "Standard";
-  const defaultColor = product.frame_colors?.[0]?.name;
-
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart({
-      id: `${product.id}::${defaultSize}::${defaultColor || "default"}`,
-      productId: product.id,
-      slug: product.slug,
-      name: product.name,
-      arabicTitle: product.arabic_title,
-      image: primaryImage,
-      unitPrice: product.price,
-      compareAtPrice: product.compare_at_price,
-      frameSize: defaultSize,
-      frameColor: defaultColor,
-      quantity: 1,
-      isCustomizable: product.is_customizable,
-    });
+    setQuickViewProduct(product);
   };
 
   return (

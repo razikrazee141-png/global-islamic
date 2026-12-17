@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Heart, ShoppingBag, X } from "lucide-react";
+import { Heart, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { calculateDiscountPercent, cn, formatPrice } from "@/lib/utils";
 
@@ -19,10 +19,14 @@ export function QuickViewModal() {
 
   const [sizeIdx, setSizeIdx] = useState(0);
   const [colorIdx, setColorIdx] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+  const [customNote, setCustomNote] = useState("");
 
   useEffect(() => {
     setSizeIdx(0);
     setColorIdx(0);
+    setQuantity(1);
+    setCustomNote("");
   }, [quickViewProduct?.id]);
 
   if (!quickViewProduct) return null;
@@ -45,7 +49,7 @@ export function QuickViewModal() {
     addToCart({
       id: `${quickViewProduct.id}::${
         selectedSize?.label || "Standard"
-      }::${selectedColor?.name || "default"}`,
+      }::${selectedColor?.name || "default"}::${customNote.trim()}`,
       productId: quickViewProduct.id,
       slug: quickViewProduct.slug,
       name: quickViewProduct.name,
@@ -58,8 +62,9 @@ export function QuickViewModal() {
         quickViewProduct.dimensions_summary ||
         "Standard",
       frameColor: selectedColor?.name,
-      quantity: 1,
+      quantity,
       isCustomizable: quickViewProduct.is_customizable,
+      customizationText: customNote.trim() || undefined,
     });
     setQuickViewProduct(null);
   };
@@ -84,7 +89,7 @@ export function QuickViewModal() {
           <button
             type="button"
             onClick={() => setQuickViewProduct(null)}
-            aria-label="Close quick view"
+            aria-label="Close option selector"
             className="absolute top-4 right-4 z-20 p-2 bg-[#FFFFFF] border border-[#E5E5E5] text-[#000000] hover:border-[#000000]"
           >
             <X className="h-4 w-4 stroke-[1.5]" />
@@ -118,11 +123,11 @@ export function QuickViewModal() {
 
               <div className="flex items-baseline gap-3">
                 <span className="text-lg font-medium text-[#000000]">
-                  {formatPrice(unitPrice)}
+                  {formatPrice(unitPrice * quantity)}
                 </span>
                 {compareAt && compareAt > unitPrice && (
                   <span className="text-sm text-[#888888] line-through">
-                    {formatPrice(compareAt)}
+                    {formatPrice(compareAt * quantity)}
                   </span>
                 )}
               </div>
@@ -132,11 +137,17 @@ export function QuickViewModal() {
                   quickViewProduct.description}
               </p>
 
+              {/* Size Selection */}
               {sizes.length > 0 && (
                 <div className="pt-2">
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888] mb-2.5">
-                    Frame Size
-                  </p>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888]">
+                      Select Frame Size *
+                    </p>
+                    <span className="text-[10px] text-[#888888]">
+                      {selectedSize?.dimensions}
+                    </span>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {sizes.map((size, idx) => (
                       <button
@@ -151,18 +162,25 @@ export function QuickViewModal() {
                         )}
                       >
                         {size.label}
+                        {size.priceDelta > 0
+                          ? ` (+${formatPrice(size.priceDelta)})`
+                          : ""}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
+              {/* Color Selection */}
               {colors.length > 0 && (
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888] mb-2.5">
-                    Frame Finish: {selectedColor?.name}
+                    Select Frame Color:{" "}
+                    <strong className="text-[#000000] font-medium">
+                      {selectedColor?.name}
+                    </strong>
                   </p>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {colors.map((color, idx) => (
                       <button
                         key={color.name}
@@ -170,33 +188,70 @@ export function QuickViewModal() {
                         onClick={() => setColorIdx(idx)}
                         title={color.name}
                         className={cn(
-                          "h-7 w-7 border p-0.5 transition-all",
+                          "inline-flex items-center gap-2 border px-3 py-1.5 text-xs transition-all",
                           colorIdx === idx
-                            ? "border-[#000000] scale-105"
-                            : "border-[#E5E5E5]"
+                            ? "border-[#000000] bg-[#F8F8F8] font-medium"
+                            : "border-[#E5E5E5] hover:border-[#888888]"
                         )}
                       >
                         <span
-                          className="block h-full w-full border border-black/15"
+                          className="inline-block h-4 w-4 border border-black/20 shrink-0"
                           style={{ backgroundColor: color.hex }}
                         />
+                        <span>{color.name}</span>
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {quickViewProduct.is_customizable && (
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.22em] text-[#888888] mb-1.5">
+                    Optional Customization Note
+                  </label>
+                  <input
+                    type="text"
+                    value={customNote}
+                    onChange={(e) => setCustomNote(e.target.value)}
+                    placeholder="Family name, date, or custom text..."
+                    className="w-full border border-[#E5E5E5] px-3.5 py-2.5 text-xs focus:border-[#000000] focus:outline-none"
+                  />
                 </div>
               )}
             </div>
 
             <div className="space-y-3 pt-4 border-t border-[#E5E5E5]">
               <div className="flex gap-2.5">
+                <div className="inline-flex items-center border border-[#E5E5E5]">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Decrease quantity"
+                    className="px-3 py-3 hover:bg-[#F8F8F8]"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="px-3.5 text-xs font-medium">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    aria-label="Increase quantity"
+                    className="px-3 py-3 hover:bg-[#F8F8F8]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleAdd}
                   className="flex-1 flex items-center justify-center gap-2 bg-[#000000] text-[#FFFFFF] py-3.5 text-[11px] uppercase tracking-[0.22em] hover:bg-[#111111] transition-colors"
                 >
                   <ShoppingBag className="h-4 w-4 stroke-[1.5]" />
-                  <span>Add to Cart</span>
+                  <span>Confirm &amp; Add to Cart</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() => toggleWishlist(quickViewProduct)}

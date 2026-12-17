@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { verifyAdminAccess } from "@/lib/admin-auth";
 import { slugify } from "@/lib/utils";
 
@@ -30,12 +31,14 @@ export async function POST(request: Request) {
       is_best_seller: Boolean(body.is_best_seller),
       is_featured: Boolean(body.is_featured ?? true),
       is_active: Boolean(body.is_active ?? true),
-      frame_sizes: body.frame_sizes ?? [
-        { label: "24 × 36 in", dimensions: "60 × 90 cm", priceDelta: 0 },
-      ],
-      frame_colors: body.frame_colors ?? [
-        { name: "Matte Obsidian Black", hex: "#000000" },
-      ],
+      frame_sizes:
+        Array.isArray(body.frame_sizes) && body.frame_sizes.length > 0
+          ? body.frame_sizes
+          : [{ label: "24 × 36 in", dimensions: "60 × 90 cm", priceDelta: 0 }],
+      frame_colors:
+        Array.isArray(body.frame_colors) && body.frame_colors.length > 0
+          ? body.frame_colors
+          : [{ name: "Matte Obsidian Black", hex: "#000000" }],
       materials:
         body.materials || "310gsm Archival Cotton Rag, Matte Black Museum Frame",
       dimensions_summary: body.dimensions_summary || "24 × 36 in",
@@ -63,6 +66,10 @@ export async function POST(request: Request) {
     );
   }
 
+  revalidatePath("/");
+  revalidatePath("/shop");
+  revalidatePath(`/products/${product.slug}`);
+
   return NextResponse.json({ product });
 }
 
@@ -86,10 +93,16 @@ export async function PATCH(request: Request) {
     "description",
     "price",
     "compare_at_price",
+    "sku",
     "stock_quantity",
     "is_best_seller",
+    "is_featured",
     "is_active",
     "is_customizable",
+    "frame_sizes",
+    "frame_colors",
+    "materials",
+    "dimensions_summary",
   ];
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
@@ -106,7 +119,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (Array.isArray(body.image_urls)) {
+  if (Array.isArray(body.image_urls) && body.image_urls.length > 0) {
     await auth.adminClient
       .from("product_images")
       .delete()
@@ -125,6 +138,10 @@ export async function PATCH(request: Request) {
       );
     }
   }
+
+  revalidatePath("/");
+  revalidatePath("/shop");
+  revalidatePath(`/products/${data.slug}`);
 
   return NextResponse.json({ product: data });
 }
@@ -149,6 +166,9 @@ export async function DELETE(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  revalidatePath("/");
+  revalidatePath("/shop");
 
   return NextResponse.json({ deleted: true });
 }

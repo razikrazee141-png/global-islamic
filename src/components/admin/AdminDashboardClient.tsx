@@ -11,6 +11,7 @@ import {
   LogOut,
   MessageSquare,
   Package,
+  Pencil,
   Plus,
   Shield,
   ShoppingCart,
@@ -18,6 +19,7 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatPrice } from "@/lib/utils";
@@ -25,6 +27,8 @@ import type {
   Category,
   Coupon,
   CustomArtRequest,
+  FrameColorOption,
+  FrameSizeOption,
   Order,
   Product,
 } from "@/types/database";
@@ -86,6 +90,7 @@ export function AdminDashboardClient() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
 
   // Product form state
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodName, setProdName] = useState("");
   const [prodArabic, setProdArabic] = useState("");
   const [prodCatId, setProdCatId] = useState("");
@@ -95,6 +100,17 @@ export function AdminDashboardClient() {
   const [prodSku, setProdSku] = useState("");
   const [prodDesc, setProdDesc] = useState("");
   const [prodImages, setProdImages] = useState<string[]>([]);
+  const [prodSizes, setProdSizes] = useState<FrameSizeOption[]>([
+    { label: "24 × 36 in", dimensions: "60 × 90 cm", priceDelta: 0 },
+  ]);
+  const [prodColors, setProdColors] = useState<FrameColorOption[]>([
+    { name: "Matte Obsidian Black", hex: "#000000" },
+  ]);
+  const [newSizeLabel, setNewSizeLabel] = useState("");
+  const [newSizeDims, setNewSizeDims] = useState("");
+  const [newSizeDelta, setNewSizeDelta] = useState("0");
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#000000");
   const [uploadingImages, setUploadingImages] = useState(false);
 
   // Category form state
@@ -203,32 +219,107 @@ export function AdminDashboardClient() {
     }
   };
 
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  const resetProductForm = () => {
+    setEditingProductId(null);
+    setProdName("");
+    setProdArabic("");
+    setProdCatId("");
+    setProdPrice("");
+    setProdComparePrice("");
+    setProdStock("10");
+    setProdSku("");
+    setProdDesc("");
+    setProdImages([]);
+    setProdSizes([
+      { label: "24 × 36 in", dimensions: "60 × 90 cm", priceDelta: 0 },
+    ]);
+    setProdColors([{ name: "Matte Obsidian Black", hex: "#000000" }]);
+    setNewSizeLabel("");
+    setNewSizeDims("");
+    setNewSizeDelta("0");
+    setNewColorName("");
+    setNewColorHex("#000000");
+  };
+
+  const handleEditProduct = (p: Product) => {
+    setEditingProductId(p.id);
+    setProdName(p.name);
+    setProdArabic(p.arabic_title || "");
+    setProdCatId(p.category_id || "");
+    setProdPrice(String(p.price));
+    setProdComparePrice(p.compare_at_price ? String(p.compare_at_price) : "");
+    setProdStock(String(p.stock_quantity));
+    setProdSku(p.sku || "");
+    setProdDesc(p.description || "");
+    setProdImages((p.images || []).map((img) => img.image_url));
+    setProdSizes(
+      p.frame_sizes && p.frame_sizes.length > 0
+        ? p.frame_sizes
+        : [{ label: "24 × 36 in", dimensions: "60 × 90 cm", priceDelta: 0 }]
+    );
+    setProdColors(
+      p.frame_colors && p.frame_colors.length > 0
+        ? p.frame_colors
+        : [{ name: "Matte Obsidian Black", hex: "#000000" }]
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleAddSizeOption = () => {
+    if (!newSizeLabel.trim()) return;
+    setProdSizes((prev) => [
+      ...prev,
+      {
+        label: newSizeLabel.trim(),
+        dimensions: newSizeDims.trim() || newSizeLabel.trim(),
+        priceDelta: Number(newSizeDelta) || 0,
+      },
+    ]);
+    setNewSizeLabel("");
+    setNewSizeDims("");
+    setNewSizeDelta("0");
+  };
+
+  const handleAddColorOption = () => {
+    if (!newColorName.trim()) return;
+    setProdColors((prev) => [
+      ...prev,
+      { name: newColorName.trim(), hex: newColorHex || "#000000" },
+    ]);
+    setNewColorName("");
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      ...(editingProductId ? { id: editingProductId } : {}),
+      name: prodName,
+      arabic_title: prodArabic,
+      category_id: prodCatId || null,
+      price: Number(prodPrice),
+      compare_at_price: prodComparePrice ? Number(prodComparePrice) : null,
+      stock_quantity: Number(prodStock),
+      sku: prodSku,
+      description: prodDesc,
+      frame_sizes: prodSizes,
+      frame_colors: prodColors,
+      dimensions_summary: prodSizes[0]?.label || "24 × 36 in",
+      image_urls:
+        prodImages.length > 0
+          ? prodImages
+          : editingProductId
+          ? undefined
+          : ["/images/hero-tawakkul-shukr-sabr.jpg"],
+    };
+
     const res = await fetch("/api/admin/products", {
-      method: "POST",
+      method: editingProductId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: prodName,
-        arabic_title: prodArabic,
-        category_id: prodCatId || null,
-        price: Number(prodPrice),
-        compare_at_price: prodComparePrice ? Number(prodComparePrice) : null,
-        stock_quantity: Number(prodStock),
-        sku: prodSku,
-        description: prodDesc,
-        image_urls:
-          prodImages.length > 0 ? prodImages : ["/images/hero-interior.jpg"],
-      }),
+      body: JSON.stringify(payload),
     });
+
     if (res.ok) {
-      setProdName("");
-      setProdArabic("");
-      setProdPrice("");
-      setProdComparePrice("");
-      setProdSku("");
-      setProdDesc("");
-      setProdImages([]);
+      resetProductForm();
       await loadData();
     }
   };
@@ -564,11 +655,31 @@ export function AdminDashboardClient() {
             {/* PRODUCTS */}
             {tab === "products" && (
               <div className="space-y-8">
-                <h1 className="font-editorial text-3xl">Products &amp; Inventory</h1>
+                <div className="flex items-center justify-between">
+                  <h1 className="font-editorial text-3xl">
+                    Products &amp; Variants
+                  </h1>
+                  {editingProductId && (
+                    <button
+                      type="button"
+                      onClick={resetProductForm}
+                      className="inline-flex items-center gap-1.5 border border-[#000000] bg-[#FFFFFF] px-4 py-2 text-[10px] uppercase tracking-[0.2em]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Cancel Edit</span>
+                    </button>
+                  )}
+                </div>
+
                 <form
-                  onSubmit={handleCreateProduct}
+                  onSubmit={handleSaveProduct}
                   className="border border-[#E5E5E5] bg-[#FFFFFF] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4"
                 >
+                  <p className="sm:col-span-3 text-[10px] uppercase tracking-[0.24em] text-[#888888]">
+                    {editingProductId
+                      ? "Editing Selected Artwork Edition"
+                      : "Create New Artwork Edition"}
+                  </p>
                   <input
                     type="text"
                     required
@@ -647,12 +758,137 @@ export function AdminDashboardClient() {
                     placeholder="Editorial description..."
                     className="sm:col-span-3 border border-[#E5E5E5] px-3.5 py-2.5 text-xs"
                   />
+
+                  {/* Frame Sizes Manager */}
+                  <div className="sm:col-span-3 border border-[#E5E5E5] p-4 space-y-3 bg-[#F8F8F8]">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888]">
+                      Frame Size Options ({prodSizes.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {prodSizes.map((sz, idx) => (
+                        <span
+                          key={`${sz.label}-${idx}`}
+                          className="inline-flex items-center gap-2 bg-[#FFFFFF] border border-[#E5E5E5] px-3 py-1.5 text-xs"
+                        >
+                          <span>
+                            {sz.label} ({sz.dimensions})
+                            {sz.priceDelta > 0 ? ` +₹${sz.priceDelta}` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProdSizes((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            aria-label="Remove size"
+                            className="text-[#888888] hover:text-[#000000]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        value={newSizeLabel}
+                        onChange={(e) => setNewSizeLabel(e.target.value)}
+                        placeholder="Size Label (e.g. 32 × 48 in)"
+                        className="border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={newSizeDims}
+                        onChange={(e) => setNewSizeDims(e.target.value)}
+                        placeholder="Dimensions (e.g. 80 × 120 cm)"
+                        className="border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        value={newSizeDelta}
+                        onChange={(e) => setNewSizeDelta(e.target.value)}
+                        placeholder="Extra Price (INR)"
+                        className="border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddSizeOption}
+                        className="border border-[#000000] bg-[#FFFFFF] px-3 py-2 text-[10px] uppercase tracking-[0.18em] hover:bg-[#000000] hover:text-[#FFFFFF] transition-colors"
+                      >
+                        + Add Size
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Frame Colors Manager */}
+                  <div className="sm:col-span-3 border border-[#E5E5E5] p-4 space-y-3 bg-[#F8F8F8]">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-[#888888]">
+                      Frame Color Options ({prodColors.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {prodColors.map((col, idx) => (
+                        <span
+                          key={`${col.name}-${idx}`}
+                          className="inline-flex items-center gap-2 bg-[#FFFFFF] border border-[#E5E5E5] px-3 py-1.5 text-xs"
+                        >
+                          <span
+                            className="inline-block h-3.5 w-3.5 border border-black/20"
+                            style={{ backgroundColor: col.hex }}
+                          />
+                          <span>{col.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProdColors((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            aria-label="Remove color"
+                            className="text-[#888888] hover:text-[#000000]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={newColorName}
+                        onChange={(e) => setNewColorName(e.target.value)}
+                        placeholder="Color Name (e.g. Warm Walnut)"
+                        className="sm:col-span-2 border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-xs"
+                      />
+                      <label className="flex items-center gap-2 border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-1.5 text-xs">
+                        <input
+                          type="color"
+                          value={newColorHex}
+                          onChange={(e) => setNewColorHex(e.target.value)}
+                          className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
+                        />
+                        <span className="text-[11px] uppercase">{newColorHex}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleAddColorOption}
+                        className="border border-[#000000] bg-[#FFFFFF] px-3 py-2.5 text-[10px] uppercase tracking-[0.18em] hover:bg-[#000000] hover:text-[#FFFFFF] transition-colors"
+                      >
+                        + Add Color
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     className="sm:col-span-3 bg-[#000000] text-[#FFFFFF] py-3 text-[11px] uppercase tracking-[0.22em] flex items-center justify-center gap-2"
                   >
                     <Plus className="h-4 w-4" />
-                    <span>Add Artwork Edition</span>
+                    <span>
+                      {editingProductId
+                        ? "Save Artwork Changes"
+                        : "Add Artwork Edition"}
+                    </span>
                   </button>
                 </form>
 
@@ -662,21 +898,34 @@ export function AdminDashboardClient() {
                       key={p.id}
                       className="p-4 flex items-center justify-between gap-4 text-xs"
                     >
-                      <div>
+                      <div className="space-y-1">
                         <p className="font-medium text-sm">{p.name}</p>
                         <p className="text-[#888888]">
                           {p.sku || "No SKU"} · Stock: {p.stock_quantity} ·{" "}
-                          {formatPrice(p.price)}
+                          {formatPrice(p.price)} ·{" "}
+                          {(p.frame_sizes ?? []).length} sizes ·{" "}
+                          {(p.frame_colors ?? []).length} colors
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProduct(p.id)}
-                        aria-label="Delete product"
-                        className="p-2 text-[#888888] hover:text-[#000000]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEditProduct(p)}
+                          aria-label="Edit product"
+                          className="inline-flex items-center gap-1.5 border border-[#E5E5E5] px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] hover:border-[#000000]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(p.id)}
+                          aria-label="Delete product"
+                          className="p-2 text-[#888888] hover:text-[#000000]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
